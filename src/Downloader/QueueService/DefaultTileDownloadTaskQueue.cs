@@ -3,7 +3,7 @@
 namespace Downloader.QueueService;
 internal class DefaultTileDownloadTaskQueue : ITileDownloadTaskQueue
 {
-    private readonly Channel<Func<CancellationToken, ValueTask>> _queue;
+    private readonly Channel<TileDownloadTask> _queue;
 
     public DefaultTileDownloadTaskQueue(int capacity)
     {
@@ -11,11 +11,11 @@ internal class DefaultTileDownloadTaskQueue : ITileDownloadTaskQueue
         {
             FullMode = BoundedChannelFullMode.Wait
         };
-        this._queue = Channel.CreateBounded<Func<CancellationToken, ValueTask>>(options);
+        this._queue = Channel.CreateBounded<TileDownloadTask>(options);
     }
 
     public async ValueTask QueueAsync(
-        Func<CancellationToken, ValueTask> workItem)
+        TileDownloadTask workItem)
     {
         if (workItem is null)
         {
@@ -25,10 +25,10 @@ internal class DefaultTileDownloadTaskQueue : ITileDownloadTaskQueue
         await this._queue.Writer.WriteAsync(workItem);
     }
 
-    public async ValueTask<Func<CancellationToken, ValueTask>> DequeueAsync(
+    public async ValueTask<TileDownloadTask> DequeueAsync(
         CancellationToken cancellationToken)
     {
-        Func<CancellationToken, ValueTask>? workItem =
+        TileDownloadTask workItem =
             await this._queue.Reader.ReadAsync(cancellationToken);
 
         return workItem;

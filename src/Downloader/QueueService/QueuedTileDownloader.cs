@@ -34,7 +34,7 @@ internal class QueuedTileDownloader : BackgroundService
             {
                 await semaphore.WaitAsync(stoppingToken);
 
-                Func<CancellationToken, ValueTask>? workItem;
+                TileDownloadTask? workItem;
                 try
                 {
                     workItem = await this._taskQueue.DequeueAsync(stoppingToken);
@@ -51,7 +51,7 @@ internal class QueuedTileDownloader : BackgroundService
                     {
                         if (workItem != null)
                         {
-                            await workItem(stoppingToken);
+                            await workItem.DoGetAsync(stoppingToken);
                         }
                     }
                     catch (Exception ex)

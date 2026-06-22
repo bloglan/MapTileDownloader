@@ -1,7 +1,7 @@
 ﻿namespace Downloader.QueueService;
-public interface ITileDownloadTaskQueue
+internal interface ITileDownloadTaskQueue
 {
-    ValueTask QueueAsync(Func<CancellationToken, ValueTask> workItem);
+    ValueTask QueueAsync(TileDownloadTask workItem);
 
-    ValueTask<Func<CancellationToken, ValueTask>> DequeueAsync(CancellationToken cancellationToken);
+    ValueTask<TileDownloadTask> DequeueAsync(CancellationToken cancellationToken);
 }

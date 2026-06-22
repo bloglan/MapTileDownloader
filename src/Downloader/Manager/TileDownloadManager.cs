@@ -88,7 +88,7 @@ internal class TileDownloadManager
                             }
 
                             var task = new TileDownloadTask(this.logger, level, x, y, plan, this.options);
-                            await this.tileTaskQueue.QueueAsync(task.DoGetAsync);
+                            await this.tileTaskQueue.QueueAsync(task);
                             //continue; //暂时绕过
                         }
                     }
