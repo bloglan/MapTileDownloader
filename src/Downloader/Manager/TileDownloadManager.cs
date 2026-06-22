@@ -2,28 +2,29 @@
 using Downloader.QueueService;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
-using System.Net.Http;
 
 namespace Downloader.Manager;
 
 internal class TileDownloadManager(
-    ILogger<TileDownloadManager>? logger,
+    ILogger<TileDownloadManager> logger,
     ILoggerFactory loggerFactory,
     ITileDownloadTaskQueue tileTaskQueue,
     IHttpClientFactory httpClientFactory)
 {
-    private readonly ICollection<TileDownloadPlan> plans = (List<TileDownloadPlan>)[];
     private readonly GeometryFactory geometryFactory = NtsGeometryServices.Instance.CreateGeometryFactory(3857);
 
 
-    public ICollection<TileDownloadPlan> Plans => this.plans;
+    public ICollection<TileDownloadPlan> Plans { get; } = (List<TileDownloadPlan>)[];
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        logger?.LogInformation("已启动下载管理器。");
-        foreach (var plan in this.plans)
+        logger.LogInformation("已启动下载管理器。");
+        foreach (var plan in this.Plans)
         {
-            logger?.LogInformation("正在处理下载计划{plan}", plan.Name);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("正在处理下载计划{plan}", plan.Name);
+            }
             //处理地理范围。
             Geometry scope = plan.Scope.SRID switch
             {
@@ -35,7 +36,10 @@ internal class TileDownloadManager(
             //分层级
             for (int level = plan.MinLevel; level <= plan.MaxLevel; level++)
             {
-                logger?.LogInformation("开始处理第{level}级。", level);
+                if (logger.IsEnabled(LogLevel.Information))
+                {
+                    logger.LogInformation("开始处理第{level}级。", level);
+                }
                 double tileSize = PseudoMercatorConstants.C / Math.Pow(2, level);
                 //计算要下载的块。
                 //获取x的左右边界
@@ -69,13 +73,16 @@ internal class TileDownloadManager(
                         int rowTop = (int)Math.Ceiling((top + PseudoMercatorConstants.HALF_C) / tileSize);
                         int rowBottom = (int)Math.Floor((bottom + PseudoMercatorConstants.HALF_C) / tileSize);
 
-                        logger?.LogDebug("level:{level}, x:{x} in [{left}, {right}]={xCount}, y:[{top}, {bottom}]={yCount}", level, x, colLeft, colRight, colRight - colLeft - 1, rowTop, rowBottom, rowTop - rowBottom - 1);
+                        if (logger.IsEnabled(LogLevel.Debug))
+                        {
+                            logger.LogDebug("level:{level}, x:{x} in [{left}, {right}]={xCount}, y:[{top}, {bottom}]={yCount}", level, x, colLeft, colRight, colRight - colLeft - 1, rowTop, rowBottom, rowTop - rowBottom - 1);
+                        }
 
                         for (int y = rowBottom; y < rowTop; y++)
                         {
                             if (cancellationToken.IsCancellationRequested)
                             {
-                                logger?.LogInformation("已请求停止。");
+                                logger.LogInformation("已请求停止。");
                                 return;
                             }
 

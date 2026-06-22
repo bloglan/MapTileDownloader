@@ -15,9 +15,8 @@ internal partial class TileDownloadTask(
     public async ValueTask DoGetAsync(CancellationToken token)
     {
         var logger = loggerFactory.CreateLogger<TileDownloadTask>();
-        var debugEnabled = logger.IsEnabled(LogLevel.Debug);
 
-        if (debugEnabled)
+        if (logger.IsEnabled(LogLevel.Debug))
         {
             logger.LogDebug("正在处理瓦片({level}/{x},{y}）,线程[{thread}]。", level, x, y, Environment.CurrentManagedThreadId);
         }
@@ -34,7 +33,7 @@ internal partial class TileDownloadTask(
             {
                 if (fileInfo.Length > 0)
                 {
-                    if (debugEnabled)
+                    if (logger.IsEnabled(LogLevel.Debug))
                     {
                         logger.LogDebug("瓦片({level}/{x},{y}）已存在。", level, x, y);
                     }
@@ -60,7 +59,7 @@ internal partial class TileDownloadTask(
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    if (debugEnabled)
+                    if (logger.IsEnabled(LogLevel.Debug))
                     {
                         logger.LogDebug("服务器上没有瓦片({level}/{x},{y}）", level, x, y);
                     }
@@ -94,7 +93,7 @@ internal partial class TileDownloadTask(
         await using var file = File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.{plan.FileFormat}");
         await response.Content.CopyToAsync(file, token);
         file.Close();
-        if (debugEnabled)
+        if (logger.IsEnabled(LogLevel.Debug))
         {
             logger.LogDebug("已下载瓦片({level}/{x},{y}）", level, x, y);
         }
