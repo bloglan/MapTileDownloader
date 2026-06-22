@@ -22,15 +22,15 @@ public class TileDownloadTaskTests
             MinLevel = 10,
             MaxLevel = 20,
             Override = false,
-            TileUrlTemplate = "https://gac-geo.googlecnapps.cn/maps/vt?lyrs=s&z={level}&x={x}&y={googleY}",
+            TileUrlTemplate = "https://gac-geo.googlecnapps.club/maps/vt?lyrs=s&z={level}&x={x}&y={googleY}",
             FileFormat = "jpg",
         };
         var services = new ServiceCollection();
         services.AddHttpClient();
         var sp = services.BuildServiceProvider();
         var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
-
-        var task = new TileDownloadTask(NullLogger.Instance, 10, 805, 437, plan, httpClientFactory);
+        
+        var task = new TileDownloadTask(NullLoggerFactory.Instance, 15, 25732, 18730, plan, httpClientFactory);
         await task.DoGetAsync(CancellationToken.None);
 
         

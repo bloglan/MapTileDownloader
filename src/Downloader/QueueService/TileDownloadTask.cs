@@ -3,8 +3,9 @@ using System.Net;
 using System.Text;
 
 namespace Downloader.QueueService;
-internal class TileDownloadTask(
-    ILogger? logger,
+
+internal partial class TileDownloadTask(
+    ILoggerFactory loggerFactory,
     int level,
     int x,
     int y,
@@ -13,12 +14,18 @@ internal class TileDownloadTask(
 {
     public async ValueTask DoGetAsync(CancellationToken token)
     {
-        logger?.LogDebug("正在处理瓦片({level}/{x},{y}）,线程[{thread}]。", level, x, y, Environment.CurrentManagedThreadId);
+        var logger = loggerFactory.CreateLogger<TileDownloadTask>();
+        var debugEnabled = logger.IsEnabled(LogLevel.Debug);
+
+        if (debugEnabled)
+        {
+            logger.LogDebug("正在处理瓦片({level}/{x},{y}）,线程[{thread}]。", level, x, y, Environment.CurrentManagedThreadId);
+        }
         if (!plan.Override)
         {
-            if (File.Exists(plan.DataDirectory + $"\\{level}\\{x}\\{y}.0"))
+            if (File.Exists(plan.DataDirectory + $@"\{level}\{x}\{y}.0"))
             {
-                logger?.LogDebug("空瓦片({level}/{x},{y}）已存在。", level, x, y);
+                Log空瓦片LevelXY已存在(logger, level, x, y);
                 return;
             }
 
@@ -27,7 +34,10 @@ internal class TileDownloadTask(
             {
                 if (fileInfo.Length > 0)
                 {
-                    logger?.LogDebug("瓦片({level}/{x},{y}）已存在。", level, x, y);
+                    if (debugEnabled)
+                    {
+                        logger.LogDebug("瓦片({level}/{x},{y}）已存在。", level, x, y);
+                    }
                     return;
                 }
             }
@@ -50,12 +60,15 @@ internal class TileDownloadTask(
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    logger?.LogDebug("服务器上没有瓦片({level}/{x},{y}）", level, x, y);
+                    if (debugEnabled)
+                    {
+                        logger.LogDebug("服务器上没有瓦片({level}/{x},{y}）", level, x, y);
+                    }
                     File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.0").Close();
                 }
                 else
                 {
-                    logger?.LogWarning("获取瓦片({level}/{x},{y}）时，服务器返回错误。", level, x, y);
+                    logger.LogWarning("获取瓦片({level}/{x},{y}）时，服务器返回错误。", level, x, y);
                     //Debug.Fail("调试服务器错误问题");
                 }
                 return;
@@ -63,25 +76,31 @@ internal class TileDownloadTask(
         }
         catch (HttpRequestException httpEx)
         {
-            logger?.LogWarning("获取HTTP远端响应时发生错误。消息是{message}", httpEx.Message);
+            logger.LogWarning("获取HTTP远端响应时发生错误。消息是{message}", httpEx.Message);
             return;
         }
         catch (TaskCanceledException)
         {
-            logger?.LogInformation("任务已取消");
+            logger.LogInformation("任务已取消");
             return;
         }
         catch (Exception ex)
         {
-            logger?.LogError("在向远端发送HTTP请求时发生错误。消息是{message}", ex.Message);
+            logger.LogError("在向远端发送HTTP请求时发生错误。消息是{message}", ex.Message);
             throw;
         }
 
 
-        using var file = File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.{plan.FileFormat}");
+        await using var file = File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.{plan.FileFormat}");
         await response.Content.CopyToAsync(file, token);
         file.Close();
-        logger?.LogDebug("已下载瓦片({level}/{x},{y}）", level, x, y);
+        if (debugEnabled)
+        {
+            logger.LogDebug("已下载瓦片({level}/{x},{y}）", level, x, y);
+        }
         file.Dispose();
     }
+
+    [LoggerMessage(LogLevel.Debug, "空瓦片({level}/{x},{y}）已存在。")]
+    static partial void Log空瓦片LevelXY已存在(ILogger<TileDownloadTask> logger, int level, int x, int y);
 }

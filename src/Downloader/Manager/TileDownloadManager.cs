@@ -8,6 +8,7 @@ namespace Downloader.Manager;
 
 internal class TileDownloadManager(
     ILogger<TileDownloadManager>? logger,
+    ILoggerFactory loggerFactory,
     ITileDownloadTaskQueue tileTaskQueue,
     IHttpClientFactory httpClientFactory)
 {
@@ -78,7 +79,7 @@ internal class TileDownloadManager(
                                 return;
                             }
 
-                            var task = new TileDownloadTask(logger, level, x, y, plan, httpClientFactory);
+                            var task = new TileDownloadTask(loggerFactory, level, x, y, plan, httpClientFactory);
                             await tileTaskQueue.QueueAsync(task);
                             //continue; //暂时绕过
                         }
