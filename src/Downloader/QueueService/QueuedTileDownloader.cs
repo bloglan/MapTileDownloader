@@ -5,22 +5,17 @@ namespace Downloader.QueueService;
 /// <summary>
 /// 队列多任务下载器
 /// </summary>
-internal class QueuedTileDownloader : BackgroundService
+internal class QueuedTileDownloader(
+    ITileDownloadTaskQueue taskQueue,
+    ILogger<QueuedTileDownloader>? logger,
+    IOptions<QueuedTileDownloaderOptions> options)
+    : BackgroundService
 {
-    private readonly ITileDownloadTaskQueue _taskQueue;
-    private readonly ILogger<QueuedTileDownloader>? _logger;
-    private readonly QueuedTileDownloaderOptions options;
-
-    public QueuedTileDownloader(ITileDownloadTaskQueue taskQueue, ILogger<QueuedTileDownloader>? logger, IOptions<QueuedTileDownloaderOptions> options)
-    {
-        this._taskQueue = taskQueue;
-        this._logger = logger;
-        this.options = options.Value;
-    }
+    private readonly QueuedTileDownloaderOptions options = options.Value;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        this._logger?.LogInformation("{service}正在运行……", nameof(QueuedTileDownloader));
+        logger?.LogInformation("{service}正在运行……", nameof(QueuedTileDownloader));
         return this.ProcessTaskQueueAsync(stoppingToken);
     }
 
@@ -37,7 +32,7 @@ internal class QueuedTileDownloader : BackgroundService
                 TileDownloadTask? workItem;
                 try
                 {
-                    workItem = await this._taskQueue.DequeueAsync(stoppingToken);
+                    workItem = await taskQueue.DequeueAsync(stoppingToken);
                 }
                 catch
                 {
@@ -56,7 +51,7 @@ internal class QueuedTileDownloader : BackgroundService
                     }
                     catch (Exception ex)
                     {
-                        this._logger?.LogError(ex, "Error occurred executing task work item.");
+                        logger?.LogError(ex, "Error occurred executing task work item.");
                     }
                     finally
                     {
@@ -66,21 +61,21 @@ internal class QueuedTileDownloader : BackgroundService
             }
             catch (OperationCanceledException)
             {
-                this._logger?.LogDebug("已收到停止信号，将退出排队循环。");
+                logger?.LogDebug("已收到停止信号，将退出排队循环。");
                 break;
             }
             catch (Exception ex)
             {
-                this._logger?.LogError(ex, "Error occurred retrieving task work item.");
+                logger?.LogError(ex, "Error occurred retrieving task work item.");
                 throw;
             }
         }
-        this._logger?.LogInformation("{type}已退出排队循环。", nameof(QueuedTileDownloader));
+        logger?.LogInformation("{type}已退出排队循环。", nameof(QueuedTileDownloader));
     }
 
     public override async Task StopAsync(CancellationToken stoppingToken)
     {
-        this._logger?.LogInformation($"{nameof(QueuedTileDownloader)}正在停止...");
+        logger?.LogInformation($"{nameof(QueuedTileDownloader)}正在停止...");
         await base.StopAsync(stoppingToken);
     }
 }

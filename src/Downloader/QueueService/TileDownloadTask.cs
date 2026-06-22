@@ -3,71 +3,59 @@ using System.Net;
 using System.Text;
 
 namespace Downloader.QueueService;
-internal class TileDownloadTask
+internal class TileDownloadTask(
+    ILogger? logger,
+    int level,
+    int x,
+    int y,
+    TileDownloadPlan plan,
+    IHttpClientFactory httpClientFactory)
 {
-    private readonly ILogger? logger;
-    private readonly int level;
-    private readonly int x;
-    private readonly int y;
-    private readonly TileDownloadPlan plan;
-    private readonly IHttpClientFactory httpClientFactory;
-
-    public TileDownloadTask(ILogger? logger, int level, int x, int y, TileDownloadPlan plan, IHttpClientFactory httpClientFactory)
-    {
-        this.logger = logger;
-        this.level = level;
-        this.x = x;
-        this.y = y;
-        this.plan = plan;
-        this.httpClientFactory = httpClientFactory;
-    }
-
-
     public async ValueTask DoGetAsync(CancellationToken token)
     {
-        this.logger?.LogDebug("正在处理瓦片({level}/{x},{y}）,线程[{thread}]。", this.level, this.x, this.y, Environment.CurrentManagedThreadId);
-        if (!this.plan.Override)
+        logger?.LogDebug("正在处理瓦片({level}/{x},{y}）,线程[{thread}]。", level, x, y, Environment.CurrentManagedThreadId);
+        if (!plan.Override)
         {
-            if (File.Exists(this.plan.DataDirectory + $"\\{this.level}\\{this.x}\\{this.y}.0"))
+            if (File.Exists(plan.DataDirectory + $"\\{level}\\{x}\\{y}.0"))
             {
-                this.logger?.LogDebug("空瓦片({level}/{x},{y}）已存在。", this.level, this.x, this.y);
+                logger?.LogDebug("空瓦片({level}/{x},{y}）已存在。", level, x, y);
                 return;
             }
 
-            var fileInfo = new FileInfo(this.plan.DataDirectory + $"\\{this.level}\\{this.x}\\{this.y}.{this.plan.FileFormat}");
+            var fileInfo = new FileInfo(plan.DataDirectory + $"\\{level}\\{x}\\{y}.{plan.FileFormat}");
             if (fileInfo.Exists)
             {
                 if (fileInfo.Length > 0)
                 {
-                    this.logger?.LogDebug("瓦片({level}/{x},{y}）已存在。", this.level, this.x, this.y);
+                    logger?.LogDebug("瓦片({level}/{x},{y}）已存在。", level, x, y);
                     return;
                 }
             }
         }
 
-        int googleY = (int)Math.Pow(2, this.level) - this.y - 1;
-        _ = Directory.CreateDirectory(this.plan.DataDirectory + $"\\{this.level}\\{this.x}");
+        int googleY = (int)Math.Pow(2, level) - y - 1;
+        _ = Directory.CreateDirectory(plan.DataDirectory + $"\\{level}\\{x}");
         HttpResponseMessage response;
         try
         {
-            var sb = new StringBuilder(this.plan.TileUrlTemplate);
-            sb.Replace("{level}", this.level.ToString());
-            sb.Replace("{x}", this.x.ToString());
-            sb.Replace("{y}", this.y.ToString());
+            var sb = new StringBuilder(plan.TileUrlTemplate);
+            sb.Replace("{level}", level.ToString());
+            sb.Replace("{x}", x.ToString());
+            sb.Replace("{y}", y.ToString());
             sb.Replace("{googleY}", googleY.ToString());
 
-            var client = this.httpClientFactory.CreateClient();
+            var client = httpClientFactory.CreateClient();
             response = await client.GetAsync(sb.ToString(), token);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)
                 {
-                    this.logger?.LogDebug("服务器上没有瓦片({level}/{x},{y}）", this.level, this.x, this.y);
-                    File.Create(this.plan.DataDirectory + $"\\{this.level}\\{this.x}\\{this.y}.0").Close();
+                    logger?.LogDebug("服务器上没有瓦片({level}/{x},{y}）", level, x, y);
+                    File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.0").Close();
                 }
                 else
                 {
-                    this.logger?.LogWarning("获取瓦片({level}/{x},{y}）时，服务器返回错误。", this.level, this.x, this.y);
+                    logger?.LogWarning("获取瓦片({level}/{x},{y}）时，服务器返回错误。", level, x, y);
                     //Debug.Fail("调试服务器错误问题");
                 }
                 return;
@@ -75,25 +63,25 @@ internal class TileDownloadTask
         }
         catch (HttpRequestException httpEx)
         {
-            this.logger?.LogWarning("获取HTTP远端响应时发生错误。消息是{message}", httpEx.Message);
+            logger?.LogWarning("获取HTTP远端响应时发生错误。消息是{message}", httpEx.Message);
             return;
         }
         catch (TaskCanceledException)
         {
-            this.logger?.LogInformation("任务已取消");
+            logger?.LogInformation("任务已取消");
             return;
         }
         catch (Exception ex)
         {
-            this.logger?.LogError("在向远端发送HTTP请求时发生错误。消息是{message}", ex.Message);
+            logger?.LogError("在向远端发送HTTP请求时发生错误。消息是{message}", ex.Message);
             throw;
         }
 
 
-        using var file = File.Create(this.plan.DataDirectory + $"\\{this.level}\\{this.x}\\{this.y}.{this.plan.FileFormat}");
+        using var file = File.Create(plan.DataDirectory + $"\\{level}\\{x}\\{y}.{plan.FileFormat}");
         await response.Content.CopyToAsync(file, token);
         file.Close();
-        this.logger?.LogDebug("已下载瓦片({level}/{x},{y}）", this.level, this.x, this.y);
+        logger?.LogDebug("已下载瓦片({level}/{x},{y}）", level, x, y);
         file.Dispose();
     }
 }

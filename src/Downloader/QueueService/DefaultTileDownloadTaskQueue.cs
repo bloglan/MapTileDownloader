@@ -17,10 +17,7 @@ internal class DefaultTileDownloadTaskQueue : ITileDownloadTaskQueue
     public async ValueTask QueueAsync(
         TileDownloadTask workItem)
     {
-        if (workItem is null)
-        {
-            throw new ArgumentNullException(nameof(workItem));
-        }
+        ArgumentNullException.ThrowIfNull(workItem);
 
         await this._queue.Writer.WriteAsync(workItem);
     }

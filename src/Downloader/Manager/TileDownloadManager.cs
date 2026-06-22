@@ -1,42 +1,28 @@
 ﻿using Downloader.Geographic;
 using Downloader.QueueService;
-using Microsoft.Extensions.Options;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
 using System.Net.Http;
 
 namespace Downloader.Manager;
 
-internal class TileDownloadManager
+internal class TileDownloadManager(
+    ILogger<TileDownloadManager>? logger,
+    ITileDownloadTaskQueue tileTaskQueue,
+    IHttpClientFactory httpClientFactory)
 {
-    private readonly TileDownloadManagerOptions options;
-    private readonly ILogger<TileDownloadManager>? logger;
-    private readonly ICollection<TileDownloadPlan> plans;
-    private readonly GeometryFactory geometryFactory;
-    private readonly ITileDownloadTaskQueue tileTaskQueue;
+    private readonly ICollection<TileDownloadPlan> plans = (List<TileDownloadPlan>)[];
+    private readonly GeometryFactory geometryFactory = NtsGeometryServices.Instance.CreateGeometryFactory(3857);
 
-
-    private readonly IHttpClientFactory httpClientFactory;
-
-
-    public TileDownloadManager(IOptions<TileDownloadManagerOptions> options, ILogger<TileDownloadManager>? logger, ITileDownloadTaskQueue tileTaskQueue, IHttpClientFactory httpClientFactory)
-    {
-        this.options = options.Value;
-        this.logger = logger;
-        this.plans = new List<TileDownloadPlan>();
-        this.geometryFactory = NtsGeometryServices.Instance.CreateGeometryFactory(3857);
-        this.tileTaskQueue = tileTaskQueue;
-        this.httpClientFactory = httpClientFactory;
-    }
 
     public ICollection<TileDownloadPlan> Plans => this.plans;
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        this.logger?.LogInformation("已启动下载管理器。");
+        logger?.LogInformation("已启动下载管理器。");
         foreach (var plan in this.plans)
         {
-            this.logger?.LogInformation("正在处理下载计划{plan}", plan.Name);
+            logger?.LogInformation("正在处理下载计划{plan}", plan.Name);
             //处理地理范围。
             Geometry scope = plan.Scope.SRID switch
             {
@@ -48,7 +34,7 @@ internal class TileDownloadManager
             //分层级
             for (int level = plan.MinLevel; level <= plan.MaxLevel; level++)
             {
-                this.logger?.LogInformation("开始处理第{level}级。", level);
+                logger?.LogInformation("开始处理第{level}级。", level);
                 double tileSize = PseudoMercatorConstants.C / Math.Pow(2, level);
                 //计算要下载的块。
                 //获取x的左右边界
@@ -82,18 +68,18 @@ internal class TileDownloadManager
                         int rowTop = (int)Math.Ceiling((top + PseudoMercatorConstants.HALF_C) / tileSize);
                         int rowBottom = (int)Math.Floor((bottom + PseudoMercatorConstants.HALF_C) / tileSize);
 
-                        this.logger?.LogDebug("level:{level}, x:{x} in [{left}, {right}]={xCount}, y:[{top}, {bottom}]={yCount}", level, x, colLeft, colRight, colRight - colLeft - 1, rowTop, rowBottom, rowTop - rowBottom - 1);
+                        logger?.LogDebug("level:{level}, x:{x} in [{left}, {right}]={xCount}, y:[{top}, {bottom}]={yCount}", level, x, colLeft, colRight, colRight - colLeft - 1, rowTop, rowBottom, rowTop - rowBottom - 1);
 
                         for (int y = rowBottom; y < rowTop; y++)
                         {
                             if (cancellationToken.IsCancellationRequested)
                             {
-                                this.logger?.LogInformation("已请求停止。");
+                                logger?.LogInformation("已请求停止。");
                                 return;
                             }
 
-                            var task = new TileDownloadTask(this.logger, level, x, y, plan, this.httpClientFactory);
-                            await this.tileTaskQueue.QueueAsync(task);
+                            var task = new TileDownloadTask(logger, level, x, y, plan, httpClientFactory);
+                            await tileTaskQueue.QueueAsync(task);
                             //continue; //暂时绕过
                         }
                     }
