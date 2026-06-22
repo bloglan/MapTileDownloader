@@ -4,6 +4,8 @@ using Downloader.Services;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+builder.Services.AddHttpClient();
+
 builder.Services.AddHostedService<TileDownloadService>();
 builder.Services.AddHostedService<QueuedTileDownloader>();
 

@@ -10,16 +10,16 @@ internal class TileDownloadTask
     private readonly int x;
     private readonly int y;
     private readonly TileDownloadPlan plan;
-    private readonly TileDownloadManagerOptions options;
+    private readonly IHttpClientFactory httpClientFactory;
 
-    public TileDownloadTask(ILogger? logger, int level, int x, int y, TileDownloadPlan plan, TileDownloadManagerOptions options)
+    public TileDownloadTask(ILogger? logger, int level, int x, int y, TileDownloadPlan plan, IHttpClientFactory httpClientFactory)
     {
         this.logger = logger;
         this.level = level;
         this.x = x;
         this.y = y;
         this.plan = plan;
-        this.options = options;
+        this.httpClientFactory = httpClientFactory;
     }
 
 
@@ -56,7 +56,8 @@ internal class TileDownloadTask
             sb.Replace("{y}", this.y.ToString());
             sb.Replace("{googleY}", googleY.ToString());
 
-            response = await this.options.BackChannel.GetAsync(sb.ToString(), token);
+            var client = this.httpClientFactory.CreateClient();
+            response = await client.GetAsync(sb.ToString(), token);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 if (response.StatusCode == HttpStatusCode.NotFound)

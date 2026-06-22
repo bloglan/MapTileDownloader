@@ -1,6 +1,7 @@
 ﻿using Downloader.Manager;
 using Downloader.QueueService;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Generic;
@@ -24,8 +25,12 @@ public class TileDownloadTaskTests
             TileUrlTemplate = "https://gac-geo.googlecnapps.cn/maps/vt?lyrs=s&z={level}&x={x}&y={googleY}",
             FileFormat = "jpg",
         };
-        var options = new TileDownloadManagerOptions();
-        var task = new TileDownloadTask(NullLogger.Instance, 10, 805, 437, plan, options);
+        var services = new ServiceCollection();
+        services.AddHttpClient();
+        var sp = services.BuildServiceProvider();
+        var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+
+        var task = new TileDownloadTask(NullLogger.Instance, 10, 805, 437, plan, httpClientFactory);
         await task.DoGetAsync(CancellationToken.None);
 
         

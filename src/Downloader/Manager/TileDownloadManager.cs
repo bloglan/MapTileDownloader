@@ -3,6 +3,7 @@ using Downloader.QueueService;
 using Microsoft.Extensions.Options;
 using NetTopologySuite;
 using NetTopologySuite.Geometries;
+using System.Net.Http;
 
 namespace Downloader.Manager;
 
@@ -15,13 +16,17 @@ internal class TileDownloadManager
     private readonly ITileDownloadTaskQueue tileTaskQueue;
 
 
-    public TileDownloadManager(IOptions<TileDownloadManagerOptions> options, ILogger<TileDownloadManager>? logger, ITileDownloadTaskQueue tileTaskQueue)
+    private readonly IHttpClientFactory httpClientFactory;
+
+
+    public TileDownloadManager(IOptions<TileDownloadManagerOptions> options, ILogger<TileDownloadManager>? logger, ITileDownloadTaskQueue tileTaskQueue, IHttpClientFactory httpClientFactory)
     {
         this.options = options.Value;
         this.logger = logger;
         this.plans = new List<TileDownloadPlan>();
         this.geometryFactory = NtsGeometryServices.Instance.CreateGeometryFactory(3857);
         this.tileTaskQueue = tileTaskQueue;
+        this.httpClientFactory = httpClientFactory;
     }
 
     public ICollection<TileDownloadPlan> Plans => this.plans;
@@ -87,7 +92,7 @@ internal class TileDownloadManager
                                 return;
                             }
 
-                            var task = new TileDownloadTask(this.logger, level, x, y, plan, this.options);
+                            var task = new TileDownloadTask(this.logger, level, x, y, plan, this.httpClientFactory);
                             await this.tileTaskQueue.QueueAsync(task);
                             //continue; //暂时绕过
                         }
