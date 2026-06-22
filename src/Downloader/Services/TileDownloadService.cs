@@ -1,27 +1,15 @@
 ﻿using Downloader.Manager;
-using Downloader.QueueService;
 using NetTopologySuite;
 using NetTopologySuite.IO;
 
 namespace Downloader.Services;
 
-internal class TileDownloadService : BackgroundService
+internal class TileDownloadService(IServiceScopeFactory scopeFactory, ILogger<TileDownloadService>? logger) : BackgroundService
 {
-    private readonly ILogger<TileDownloadService>? _logger;
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly ITileDownloadTaskQueue queue;
-
-    public TileDownloadService(IServiceScopeFactory scopeFactory, ITileDownloadTaskQueue queue, ILogger<TileDownloadService>? logger)
-    {
-        this._logger = logger;
-        this._scopeFactory = scopeFactory;
-        this.queue = queue;
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        this._logger?.LogDebug("开始执行");
-        using var scope = this._scopeFactory.CreateScope();
+        logger?.LogDebug("开始执行");
+        using var scope = scopeFactory.CreateScope();
 
         WKTReader wKTReader = new(NtsGeometryServices.Instance);
         using var file = File.OpenRead("yunnan-scope.wkt");
@@ -53,6 +41,6 @@ internal class TileDownloadService : BackgroundService
         });
         await downloaderManager.StartAsync(stoppingToken);
 
-        this._logger?.LogDebug("执行已到结尾");
+        logger?.LogDebug("执行已到结尾");
     }
 }
