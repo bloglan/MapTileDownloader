@@ -32,12 +32,12 @@ internal class TileDownloadService : BackgroundService
         downloaderManager.Plans.Add(new TileDownloadPlan()
         {
             Name = "Google Maps Image",
-            DataDirectory = "\\\\a-200029003\\e$\\gis\\tiles\\google-image",
+            DataDirectory = "\\\\a-200029003\\f$\\gis\\tiles\\google-image",
             Scope = geoScope,
             MinLevel = 10,
             MaxLevel = 20,
-            Override = false,
-            TileUrlTemplate = "https://gac-geo.googlecnapps.cn/maps/vt?lyrs=s&z={level}&x={x}&y={googleY}",
+            Override = true,
+            TileUrlTemplate = "https://gac-geo.googlecnapps.club/maps/vt?lyrs=s&z={level}&x={x}&y={googleY}",
             FileFormat = "jpg",
         });
         downloaderManager.Plans.Add(new TileDownloadPlan()

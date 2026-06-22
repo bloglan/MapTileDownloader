@@ -26,24 +26,42 @@ internal class QueuedTileDownloader : BackgroundService
 
     private async Task ProcessTaskQueueAsync(CancellationToken stoppingToken)
     {
-        Task[]? tasks = new Task[this.options.MaxParallelTasks];  //初始化任务池
-        for (int i = 0; i < tasks.Length; i++)
-        {
-            tasks[i] = Task.CompletedTask;
-        }
-
+        using var semaphore = new SemaphoreSlim(this.options.MaxParallelTasks);
 
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                var i = Task.WaitAny(tasks, stoppingToken);
-                this._logger?.LogDebug("任务池[{index}]已完成。", i);
+                await semaphore.WaitAsync(stoppingToken);
 
-                Func<CancellationToken, ValueTask>? workItem = await this._taskQueue.DequeueAsync(stoppingToken);
-                tasks[i] = Task.Run(async () =>
+                Func<CancellationToken, ValueTask>? workItem;
+                try
                 {
-                    await workItem(stoppingToken);
+                    workItem = await this._taskQueue.DequeueAsync(stoppingToken);
+                }
+                catch
+                {
+                    semaphore.Release();
+                    throw;
+                }
+
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        if (workItem != null)
+                        {
+                            await workItem(stoppingToken);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        this._logger?.LogError(ex, "Error occurred executing task work item.");
+                    }
+                    finally
+                    {
+                        semaphore.Release();
+                    }
                 }, stoppingToken);
             }
             catch (OperationCanceledException)
@@ -53,7 +71,7 @@ internal class QueuedTileDownloader : BackgroundService
             }
             catch (Exception ex)
             {
-                this._logger?.LogError(ex, "Error occurred executing task work item.");
+                this._logger?.LogError(ex, "Error occurred retrieving task work item.");
                 throw;
             }
         }
